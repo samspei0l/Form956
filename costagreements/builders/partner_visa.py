@@ -153,6 +153,10 @@ class PartnerVisaCostAgreementData:
     rep_name: str
 
     service_bullets: str = ""  # the form's Service description; printed in the PDF
+    # The form's optional "Professional fee wording": replaces "Professional
+    # Cost" in row 1 of the C. Estimate table (e.g. a full 820 takeover
+    # description). Blank keeps the standard row.
+    professional_fee_label: str = ""
     lodgement_uses_client_card: bool = False
     total_cost: str = ""  # present in types.ts; not used in totals math (cost summary is derived, not echoed)
 
@@ -225,6 +229,7 @@ class PartnerVisaCostAgreementData:
             processing_time=str(payload.get("processing_time") or ""),
             rep_name=str(payload.get("rep_name") or ""),
             service_bullets=str(payload.get("service_bullets") or ""),
+            professional_fee_label=str(payload.get("professional_fee_label") or ""),
             lodgement_uses_client_card=bool(payload.get("lodgement_uses_client_card", False)),
             total_cost=str(payload.get("total_cost") or ""),
             payment_stage1_label=str(payload.get("payment_stage1_label") or ""),
@@ -414,19 +419,34 @@ def _build_ack_text(client_name: str, languages: list[str]) -> str:
     )
 
 
-def _estimate_table(professional_fee_text: str, lodgement_text: str) -> Table:
+def _professional_fee_row_text(label: str) -> str:
+    """Row 1's wording as Paragraph markup: "1. " + the staff wording, or
+    the standard "1. Professional Cost". A number staff typed themselves
+    ("1. ...") is dropped so the row can't read "1. 1. ..."; line breaks
+    they typed are kept."""
+    text = _LEADING_STAGE_NUMBER.sub("", (label or "").strip(), count=1).strip()
+    return f"1. {multiline_html(text)}" if text else "1. Professional Cost"
+
+
+def _estimate_table(professional_fee_text: str, lodgement_text: str, fee_label: str = "") -> Table:
     """The 'C. Estimate of Professional Fees and Internal Expenses' 2-row
     line-item table -- matches buildPartnerVisaCostAgreementPdf.ts's own
     drawTableRow() calls (blank/'Amount' shaded header, centred amount
     column). Distinct from the derived Cost Summary table drawn straight
-    after it."""
-    w1 = L.CONTENT_W * 0.55
-    w2 = L.CONTENT_W * 0.45
+    after it.
+
+    ``fee_label`` (the form's "Professional fee wording") replaces
+    "Professional Cost" in row 1. Custom wording is typically a long
+    description, so the wording column widens from 55% to 68%; the amount
+    column (32%) still fits "$x,xxx.xx inclusive of GST" on one line."""
+    custom = bool((fee_label or "").strip())
+    w1 = L.CONTENT_W * (0.68 if custom else 0.55)
+    w2 = L.CONTENT_W - w1
     head_amt_style = ParagraphStyle("PV_EstimateHeadAmt", fontName=L.FONT_BOLD, fontSize=10, alignment=1)
     amt_style = ParagraphStyle("PV_EstimateAmt", fontName=L.FONT_REGULAR, fontSize=10, alignment=1)
     data = [
         ["", PT("Amount", head_amt_style)],
-        [PT("1. Professional Cost", L.STYLE_BODY), P(esc(professional_fee_text), amt_style)],
+        [P(_professional_fee_row_text(fee_label), L.STYLE_BODY), P(esc(professional_fee_text), amt_style)],
         [PT("2. Disbursement Lodgement Fee", L.STYLE_BODY), P(esc(lodgement_text), amt_style)],
     ]
     t = Table(data, colWidths=[w1, w2])
@@ -627,7 +647,7 @@ def _build_story(data: PartnerVisaCostAgreementData, today_short: str) -> list:
     lodgement_text = f"${fmt_amt(data.disbursement_lodgement_fee)}"
     if data.lodgement_uses_client_card:
         lodgement_text += " (client card)"
-    story.append(_estimate_table(professional_fee_text, lodgement_text))
+    story.append(_estimate_table(professional_fee_text, lodgement_text, data.professional_fee_label))
     story.append(Spacer(1, 10))
 
     professional_cost = parse_amt(data.professional_fee)
