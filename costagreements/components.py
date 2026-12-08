@@ -464,6 +464,44 @@ def parties_table(date_text: str, our_ref: str, client_name: str, client_address
     return t
 
 
+SERVICE_DESCRIPTION_INTRO = (
+    "The services to be performed under this agreement include (but are not limited to):"
+)
+_STYLE_SERVICE_INTRO = ParagraphStyle(
+    "CA_ServiceIntro", fontName=L.FONT_ITALIC, fontSize=9.5, leading=12.5, textColor=L.BLACK,
+)
+
+
+def service_description_lines(value) -> list[str]:
+    """The CRM form's Service description as plain bullet lines ([] when
+    blank). Accepts the rich-text editor's HTML or plain newline text."""
+    return rich_text_to_lines(value)
+
+
+def service_description_flows(value, body_style: ParagraphStyle | None = None) -> list:
+    """Flowables for an agreement's "A. Scope of Work" section: the standard
+    intro line, then the staff-written Service description as bullets.
+    Returns [] when the description is blank, so the section is unchanged.
+
+    Used by every agreement whose Scope of Work is a numbered sentence
+    (Partner, Skilled, Skills Assessment, 186, Visa 482). Agreements with an
+    "Our works for you" table put the same lines in the table instead.
+    Several builders were ported from TS builders that never drew this
+    field, so whatever staff typed was silently missing from the PDF
+    (found 2026-12-08); tests/test_service_description_all_types.py now
+    checks every registered agreement type prints it.
+    """
+    lines = service_description_lines(value)
+    if not lines:
+        return []
+    return [
+        Spacer(1, 4),
+        PT(SERVICE_DESCRIPTION_INTRO, _STYLE_SERVICE_INTRO),
+        Spacer(1, 2),
+        P(bulleted_html(lines), body_style or L.STYLE_BODY_SMALL),
+    ]
+
+
 def works_fee_table(bullets: list[str], professional_fee_text: str) -> Table:
     w1 = L.CONTENT_W * 0.65
     w2 = L.CONTENT_W * 0.35

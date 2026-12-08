@@ -122,6 +122,7 @@ from ..components import (
     signature_block,
     staff_note_box,
     two_column_terms_box,
+    service_description_flows,
 )
 from ..money import fmt_amt, parse_amt, sum_amounts
 from ..sigmeta import SigMetaState
@@ -189,6 +190,9 @@ class SkillsAssessment186CostAgreementData:
     translated_ack_text: str = ""
     include_annexure_d: bool = False
 
+    # The CRM form's Service description; printed in the PDF.
+    service_bullets: str = ""
+
     @classmethod
     def from_payload(cls, payload: dict) -> "SkillsAssessment186CostAgreementData":
         ack_languages = payload.get("ack_languages") or []
@@ -220,6 +224,7 @@ class SkillsAssessment186CostAgreementData:
             nomination_processing_time=str(payload.get("nomination_processing_time") or ""),
             visa_processing_time=str(payload.get("visa_processing_time") or ""),
             rep_name=str(payload.get("rep_name") or ""),
+            service_bullets=str(payload.get("service_bullets") or ""),
             anzsco_code=str(payload.get("anzsco_code") or ""),
             saf_levy_small=str(payload.get("saf_levy_small") or ""),
             saf_levy_large=str(payload.get("saf_levy_large") or ""),
@@ -554,6 +559,8 @@ def _build_story(data: SkillsAssessment186CostAgreementData, today_short: str) -
         "186 Direct Entry) Visa.",
         L.STYLE_BODY_SMALL,
     ))
+    # The staff-written Service description (components.service_description_flows).
+    story.extend(service_description_flows(data.service_bullets, L.STYLE_BODY_SMALL))
     story.append(Spacer(1, 10))
 
     # ── B. Professional Fees ──────────────────────────

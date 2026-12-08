@@ -74,13 +74,10 @@ Structural decisions where the TS source was ambiguous or silent:
     lodgement_uses_client_card all have sensible defaults ("" / False /
     fmt_amt("") == "0.00") exactly like partner_visa's equivalent
     optional fields.
-  - ``service_bullets``: types.ts types this as an optional plain
-    ``string`` (matching partner_visa's ``serviceBullets``, not ART's/
-    JRP's ``serviceBullets: string[]``), and the TS builder never
-    actually reads ``data.serviceBullets`` anywhere in its drawing code
-    -- it's a vestigial field on the payload shape, same as
-    partner_visa's. Kept here as a plain ``str`` field for schema parity;
-    intentionally unused in ``_build_story``.
+  - ``service_bullets``: the CRM form's Service description. The TS
+    builder never drew it and this port first copied that, so what staff
+    typed was missing from the PDF (fixed 2026-12-08). It is printed under
+    "A. Scope of Work" by ``components.service_description_flows``.
   - ``rep_signature_data``: not present in types.ts (which only has
     ``repSignatureUrl``, fetched directly by the TS builder). Added here
     anyway, matching every sibling builder's architecture decision:
@@ -130,6 +127,7 @@ from ..components import (
     signature_block,
     staff_note_box,
     two_column_terms_box,
+    service_description_flows,
 )
 from ..money import fmt_amt, parse_amt, sum_amounts
 from ..sigmeta import SigMetaState
@@ -174,7 +172,7 @@ class SkilledVisaCostAgreementData:
     payment_stage3_amount: str = ""
     extra_stages: list[dict] = field(default_factory=list)  # [{"label": str, "amount": str}, ...]
 
-    service_bullets: str = ""  # typed as a plain (optional) string in types.ts; unused in rendering -- see module docstring
+    service_bullets: str = ""  # the form's Service description; printed in the PDF
 
     # Signature block
     marn: str = ""
@@ -508,6 +506,8 @@ def _build_story(data: SkilledVisaCostAgreementData, today_short: str) -> list:
         f"for your Australian skilled visa (Subclass {data.visa_subclass or '___'}).",
         L.STYLE_BODY_SMALL,
     ))
+    # The staff-written Service description (components.service_description_flows).
+    story.extend(service_description_flows(data.service_bullets, L.STYLE_BODY_SMALL))
     story.append(Spacer(1, 10))
 
     # ── B. Professional Fees ──────────────────────────

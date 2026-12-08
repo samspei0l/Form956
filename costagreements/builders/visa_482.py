@@ -108,9 +108,10 @@ Structural decisions where the TS source was ambiguous:
     like every sibling's own optional fields.
   - ``lodgement_uses_client_card``: present in types.ts but never read
     anywhere in buildVisa482CostAgreementPdf.ts (confirmed by grep against
-    the TS source) -- kept here as a plain unused bool for schema parity,
-    matching skilled_visa.py's own precedent for its vestigial
-    ``service_bullets`` field.
+    the TS source) -- kept here as a plain unused bool for schema parity.
+  - ``service_bullets``: the CRM form's Service description, printed under
+    "A. Scope of Work" by ``components.service_description_flows`` (added
+    2026-12-08; the TS builder never drew it).
   - ``rep_signature_data``: not present in types.ts (which only has
     ``repSignatureUrl``, fetched directly by the TS builder). Added here
     anyway, matching every sibling builder's architecture decision:
@@ -169,6 +170,7 @@ from ..components import (
     parties_table,
     staff_note_box,
     two_column_terms_box,
+    service_description_flows,
 )
 from ..money import fmt_amt, parse_amt
 from ..sigmeta import SigMetaState
@@ -251,6 +253,9 @@ class Visa482CostAgreementData:
     translated_ack_text: str = ""
     include_annexure_d: bool = False
 
+    # The CRM form's Service description; printed in the PDF.
+    service_bullets: str = ""
+
     @classmethod
     def from_payload(cls, payload: dict) -> "Visa482CostAgreementData":
         ack_languages = payload.get("ack_languages") or []
@@ -292,6 +297,7 @@ class Visa482CostAgreementData:
             nomination_processing_time=str(payload.get("nomination_processing_time") or ""),
             visa_processing_time=str(payload.get("visa_processing_time") or ""),
             rep_name=str(payload.get("rep_name") or ""),
+            service_bullets=str(payload.get("service_bullets") or ""),
             saf_levy_per_year_small=str(payload.get("saf_levy_per_year_small") or ""),
             saf_levy_per_year_large=str(payload.get("saf_levy_per_year_large") or ""),
             saf_years_small=_parse_int(payload.get("saf_years_small")),
@@ -768,6 +774,8 @@ def _build_story(data: Visa482CostAgreementData, today_short: str) -> list:
         "Demand (subclass 482).",
         L.STYLE_BODY,
     ))
+    # The staff-written Service description (components.service_description_flows).
+    story.extend(service_description_flows(data.service_bullets, L.STYLE_BODY))
     story.append(Spacer(1, 10))
 
     # ── B. Professional Fees ──────────────────────────

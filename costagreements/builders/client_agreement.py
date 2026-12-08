@@ -59,6 +59,7 @@ from ..components import (
     signature_block,
     staff_note_box,
     works_fee_table,
+    service_description_lines,
 )
 from ..money import fmt_amt, parse_amt, sum_amounts
 from ..sigmeta import SigMetaState
@@ -110,6 +111,9 @@ class ClientAgreementData:
     translated_ack_text: str = ""
     include_annexure_d: bool = False
 
+    # The CRM form's Service description; printed in the PDF.
+    service_bullets: str = ""
+
     @classmethod
     def from_payload(cls, payload: dict) -> "ClientAgreementData":
         charges = payload.get("visa_application_charges") or []
@@ -131,6 +135,7 @@ class ClientAgreementData:
             estimated_weeks=str(payload.get("estimated_weeks") or ""),
             service_fee=str(payload.get("service_fee") or ""),
             rep_name=str(payload.get("rep_name") or ""),
+            service_bullets=str(payload.get("service_bullets") or ""),
             visa_application_charges=list(charges),
             total_cost=str(payload.get("total_cost") or ""),
             marn=str(payload.get("marn") or ""),
@@ -325,7 +330,9 @@ def _build_story(data: ClientAgreementData, today_short: str) -> list:
     story.append(Spacer(1, 12))
 
     visa_type_text = data.visa_type or "?"
-    bullets = [
+    # The staff-written Service description replaces the standard list, as
+    # in every other "Our works for you" table (general, divorce, ART, BFA).
+    bullets = service_description_lines(data.service_bullets) or [
         f"Process your application for {visa_type_text}",
         "Follow up your case until it is finalized",
         "Inform you of the outcome of your visa application",

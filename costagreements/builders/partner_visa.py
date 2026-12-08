@@ -119,10 +119,10 @@ from ..components import (
     esc,
     multiline_html,
     parties_table,
-    rich_text_to_lines,
     signature_block,
     staff_note_box,
     two_column_terms_box,
+    service_description_flows,
 )
 from ..money import fmt_amt, parse_amt
 from ..sigmeta import SigMetaState
@@ -152,7 +152,7 @@ class PartnerVisaCostAgreementData:
 
     rep_name: str
 
-    service_bullets: str = ""  # the form's Service description; printed under A. Scope of Work
+    service_bullets: str = ""  # the form's Service description; printed in the PDF
     lodgement_uses_client_card: bool = False
     total_cost: str = ""  # present in types.ts; not used in totals math (cost summary is derived, not echoed)
 
@@ -594,18 +594,8 @@ def _build_story(data: PartnerVisaCostAgreementData, today_short: str) -> list:
         f"Visa (Subclass {data.visa_subclass or '___'}).",
         L.STYLE_BODY_SMALL,
     ))
-    # The staff-written Service description, as bullets. rich_text_to_lines
-    # flattens the editor's <ul><li><p> (or plain newline text) into lines;
-    # bulleted_html escapes them and adds the bullet marks.
-    service_lines = rich_text_to_lines(data.service_bullets)
-    if service_lines:
-        story.append(Spacer(1, 4))
-        story.append(PT(
-            "The services to be performed under this agreement include (but are not limited to):",
-            _STYLE_ITALIC_SMALL,
-        ))
-        story.append(Spacer(1, 2))
-        story.append(P(bulleted_html(service_lines), L.STYLE_BODY_SMALL))
+    # The staff-written Service description (components.service_description_flows).
+    story.extend(service_description_flows(data.service_bullets))
     story.append(Spacer(1, 10))
 
     story.append(P("Professional Fees", L.STYLE_H2))

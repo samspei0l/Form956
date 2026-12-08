@@ -56,6 +56,7 @@ from ..components import (
     esc,
     staff_note_box,
     two_column_terms_box,
+    service_description_lines,
 )
 from ..money import fmt_amt, parse_amt, sum_amounts
 from ..sigmeta import SigMetaState
@@ -115,6 +116,9 @@ class SkillsAssessmentOnlyCostAgreementData:
     translated_ack_text: str = ""
     include_annexure_d: bool = False
 
+    # The CRM form's Service description; printed in the PDF.
+    service_bullets: str = ""
+
     @classmethod
     def from_payload(cls, payload: dict) -> "SkillsAssessmentOnlyCostAgreementData":
         extra_stages = payload.get("extra_stages") or []
@@ -151,6 +155,7 @@ class SkillsAssessmentOnlyCostAgreementData:
             payment_stage2_label=str(payload.get("payment_stage2_label") or ""),
             payment_stage2_amount=str(payload.get("payment_stage2_amount") or ""),
             rep_name=str(payload.get("rep_name") or ""),
+            service_bullets=str(payload.get("service_bullets") or ""),
             lodgement_uses_client_card=bool(payload.get("lodgement_uses_client_card", False)),
             extra_stages=norm_stages,
             marn=str(payload.get("marn") or ""),
@@ -371,7 +376,10 @@ def _build_story(data: SkillsAssessmentOnlyCostAgreementData, today_short: str) 
         L.STYLE_BODY_SMALL,
     ))
     story.append(Spacer(1, 4))
-    story.append(P(bulleted_html([
+    # The intro sentence above already says "include (but are not limited
+    # to):", so the staff-written Service description replaces the standard
+    # list rather than following it.
+    story.append(P(bulleted_html(service_description_lines(data.service_bullets) or [
         "Eligibility assessment (analysis of the applicable law and policy and its "
         "application to your circumstances and goals);",
         "Providing advice and assistance in relation to the information and documents "
