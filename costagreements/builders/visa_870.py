@@ -187,6 +187,7 @@ from ..components import (
     initials_row,
     parties_table,
     staff_note_box,
+    service_description_lines,
 )
 from ..money import fmt_amt, parse_amt
 from ..sigmeta import SigMetaState
@@ -249,6 +250,9 @@ class Visa870CostAgreementData:
     translated_ack_text: str = ""
     include_annexure_d: bool = False
 
+    # The CRM form's Service description; printed in the PDF.
+    service_bullets: str = ""
+
     @classmethod
     def from_payload(cls, payload: dict) -> "Visa870CostAgreementData":
         ack_languages = payload.get("ack_languages") or []
@@ -264,6 +268,7 @@ class Visa870CostAgreementData:
             professional_fee=str(payload.get("professional_fee") or ""),
             total_cost=str(payload.get("total_cost") or ""),
             rep_name=str(payload.get("rep_name") or ""),
+            service_bullets=str(payload.get("service_bullets") or ""),
             estimated_days=str(payload.get("estimated_days") or "05"),
             service_fee=str(payload.get("service_fee") or ""),
             sponsorship_application_fee=str(payload.get("sponsorship_application_fee") or ""),
@@ -620,7 +625,9 @@ def _build_story(data: Visa870CostAgreementData, today_short: str) -> list:
     story.append(Spacer(1, 12))
 
     # ── OUR WORKS FOR YOU / OUR PROFESSIONAL FEE ──
-    scope_items = [
+    # The staff-written Service description replaces the standard list, as
+    # in every other "Our works for you" table (general, divorce, ART, BFA).
+    scope_items = service_description_lines(data.service_bullets) or [
         "Prepare and lodge your Sponsorship Application",
         "Prepare and lodge your Parent Visa (Subclass 870) Application",
         "Follow up until a decision is made",

@@ -63,12 +63,14 @@ Structural decisions where the TS source was ambiguous or silent:
     total_cost, and lodgement_uses_client_card all have sensible
     defaults ("" / False / fmt_amt("") == "0.00") exactly like ART's and
     JRP's equivalent optional fields.
-  - ``service_bullets``: types.ts types this as a plain ``string`` (not
-    ``string[]`` like ART's/JRP's ``serviceBullets``), and the TS builder
-    never actually reads ``data.serviceBullets`` anywhere in its drawing
-    code -- it's a vestigial field on the payload shape. Kept here as a
-    plain ``str`` field for schema parity; intentionally unused in
-    ``_build_story``.
+  - ``service_bullets``: the CRM form's "Service description" (TipTap
+    rich text, or plain text from a translated draft). The original TS
+    builder never drew it, and this port copied that -- so whatever staff
+    typed there was silently missing from the PDF (reported 2026-12-08).
+    It is now printed under "A. Scope of Work", after the fixed
+    "1. You have instructed us..." line, introduced the way JRP's is
+    ("The services to be performed under this agreement include...").
+    An empty description leaves the section exactly as before.
   - ``rep_signature_data``: not present in types.ts (which only has
     ``repSignatureUrl``, fetched directly by the TS builder). Added here
     anyway, matching every sibling builder's architecture decision:
@@ -120,6 +122,7 @@ from ..components import (
     signature_block,
     staff_note_box,
     two_column_terms_box,
+    service_description_flows,
 )
 from ..money import fmt_amt, parse_amt
 from ..sigmeta import SigMetaState
@@ -149,7 +152,7 @@ class PartnerVisaCostAgreementData:
 
     rep_name: str
 
-    service_bullets: str = ""  # typed as a plain string in types.ts; unused in rendering -- see module docstring
+    service_bullets: str = ""  # the form's Service description; printed in the PDF
     lodgement_uses_client_card: bool = False
     total_cost: str = ""  # present in types.ts; not used in totals math (cost summary is derived, not echoed)
 
@@ -591,6 +594,8 @@ def _build_story(data: PartnerVisaCostAgreementData, today_short: str) -> list:
         f"Visa (Subclass {data.visa_subclass or '___'}).",
         L.STYLE_BODY_SMALL,
     ))
+    # The staff-written Service description (components.service_description_flows).
+    story.extend(service_description_flows(data.service_bullets))
     story.append(Spacer(1, 10))
 
     story.append(P("Professional Fees", L.STYLE_H2))
